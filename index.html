@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Malee Commercial Team — Bangkok CBD Office &amp; Cost Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .leaflet-container {
+      font-family: var(--font-sans);
+      z-index: 1;
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+      transition: transform 0.15s ease;
+    }
+    .custom-pin.selected {
+      transform: scale(1.22);
+      border-color: #fef08a;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 6px 16px rgba(15, 23, 42, 0.35);
+    }
+    input[type="range"] {
+      accent-color: #059669;
+    }
+    .toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          M
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+              Malee Commercial Team — Bangkok CBD Office Dashboard
+            </h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Sales &amp; Marketing Hub
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            BTS / MRT CBD Site Selection &amp; Occupancy Cost Estimator (Dec 2026 Market Rates)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Currency Toggle -->
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Currency selector">
+          <button id="btnCurrencyTHB" type="button" class="px-2.5 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition">
+            THB (฿)
+          </button>
+          <button id="btnCurrencyUSD" type="button" class="px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            USD ($)
+          </button>
+        </div>
+
+        <button id="btnCopySummary" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Copy Summary</span>
+        </button>
+
+        <button id="btnExportCSV" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Interactive Cost Estimator Controls -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-600"></i>
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Commercial Team Space &amp; Budget Assumptions</h2>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-500">
+          <span>Required Area: <strong id="lblTotalArea" class="text-slate-900">400 sqm</strong></span>
+          <span>&bull;</span>
+          <span>FX: <strong class="text-slate-700">34.23 THB/USD</strong></span>
+          <button id="btnResetParams" type="button" class="text-emerald-700 hover:text-emerald-800 font-semibold underline underline-offset-2">
+            Reset Defaults
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Headcount -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="inputHeadcount" class="text-xs font-semibold text-slate-700">Team Headcount</label>
+            <span id="valHeadcount" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">40 staff</span>
+          </div>
+          <input id="inputHeadcount" type="range" min="10" max="150" step="5" value="40" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>10</span><span>Sales + Mktg</span><span>150</span>
+          </div>
+        </div>
+
+        <!-- Space per person -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="inputSqmPerHead" class="text-xs font-semibold text-slate-700">Space / Employee</label>
+            <span id="valSqmPerHead" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">10 sqm</span>
+          </div>
+          <input id="inputSqmPerHead" type="range" min="7" max="16" step="1" value="10" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>7 (Compact)</span><span>10 (Std)</span><span>16</span>
+          </div>
+        </div>
+
+        <!-- Fit-Out Tier -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <label for="selectFitOut" class="block text-xs font-semibold text-slate-700 mb-1.5">Fit-Out Specification</label>
+          <select id="selectFitOut" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="5000">Fitted / Light Refresh (฿5,000/sqm)</option>
+            <option value="21000">Basic Hybrid — C&amp;W $57/sqft (฿21,000/sqm)</option>
+            <option value="33500" selected>Bangkok Avg — C&amp;W $91/sqft (฿33,500/sqm)</option>
+            <option value="59000">High-Spec — C&amp;W $160/sqft (฿59,000/sqm)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">Cushman &amp; Wakefield TH 2026</p>
+        </div>
+
+        <!-- Lease Term -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <label for="selectLeaseTerm" class="block text-xs font-semibold text-slate-700 mb-1.5">Lease Term</label>
+          <select id="selectLeaseTerm" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="24">2 Years (24 months)</option>
+            <option value="36" selected>3 Years (36 months — Standard)</option>
+            <option value="60">5 Years (60 months)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">3-mo refundable security deposit</p>
+        </div>
+
+        <!-- Additional Parking -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="inputExtraParking" class="text-xs font-semibold text-slate-700">Extra Paid Parking</label>
+            <span id="valExtraParking" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">4 spaces</span>
+          </div>
+          <input id="inputExtraParking" type="range" min="0" max="20" step="1" value="4" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>0</span><span id="lblFreeParking">+4 free quota</span><span>20</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Selected Office KPI Strip -->
+    <section aria-label="Selected office cost summary">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <h2 class="text-sm font-bold text-slate-900">
+            Cost Estimate for Selected Office: <span id="kpiOfficeName" class="text-emerald-700">Park Silom</span>
+          </h2>
+        </div>
+        <span id="kpiOfficeSubtitle" class="text-xs text-slate-500">Silom / Sathorn &bull; MRT Si Lom (70m) &amp; BTS Sala Daeng (400m)</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
+            <span>Est. Monthly Occupancy</span>
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div id="kpiMonthlyTotal" class="text-2xl font-extrabold text-slate-900 tracking-tight">—</div>
+          <div id="kpiMonthlySub" class="text-xs text-slate-500 mt-1">Base rent + parking + est. power</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
+            <span>Upfront Cash Required</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-amber-600"></i>
+          </div>
+          <div id="kpiUpfrontCash" class="text-2xl font-extrabold text-slate-900 tracking-tight">—</div>
+          <div id="kpiUpfrontSub" class="text-xs text-slate-500 mt-1">Fit-out + 3-mo deposit + 1st mo</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
+            <span id="kpiTermLabel">3-Year Total Cost (TCO)</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <div id="kpiTermTotal" class="text-2xl font-extrabold text-slate-900 tracking-tight">—</div>
+          <div id="kpiTermSub" class="text-xs text-slate-500 mt-1">Excludes refundable 3-mo deposit</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
+            <span>Monthly Cost / Staff</span>
+            <i data-lucide="users" class="w-4 h-4 text-violet-600"></i>
+          </div>
+          <div id="kpiPerStaff" class="text-2xl font-extrabold text-slate-900 tracking-tight">—</div>
+          <div id="kpiPerStaffSub" class="text-xs text-slate-500 mt-1">Asking rent per sqm &amp; opex</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map + Selected Office Deep-Dive Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Dual Map Panel (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600"></i>
+            <h2 class="text-sm font-bold text-slate-900">Bangkok CBD Transit &amp; Office Map</h2>
+          </div>
+
+          <!-- Map Mode Switcher -->
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+            <button id="tabLeafletMap" type="button" class="px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition">
+              All Offices Map
+            </button>
+            <button id="tabGoogleMaps" type="button" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+              Google Maps View
+            </button>
+          </div>
+        </div>
+
+        <!-- Leaflet Map Container -->
+        <div id="panelLeafletMap" class="relative">
+          <div id="cbdMap" style="height: 440px; width: 100%;"></div>
+          <!-- Compact Legend -->
+          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>Silom / Sathorn</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Sukhumvit / Asok</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Phrom Phong</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-600"></span>Ploenchit / Wireless</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>Rama 4 / Lumphini</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Phaya Thai / Ratchathewi</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>Ari / Saphan Khwai</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Click any pin to inspect costs</span>
+          </div>
+        </div>
+
+        <!-- Google Maps Embed Container -->
+        <div id="panelGoogleMaps" class="hidden">
+          <div class="relative w-full" style="height: 440px;">
+            <iframe
+              id="googleMapsIframe"
+              title="Google Maps location for selected Bangkok CBD office"
+              class="w-full h-full border-0"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              src="https://maps.google.com/maps?q=13.7285,100.5346&amp;z=16&amp;output=embed">
+            </iframe>
+          </div>
+          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="gmapsCaption" class="text-slate-600 font-medium">Showing Google Maps pin for Park Silom</span>
+            <div class="flex items-center gap-2">
+              <a id="gmapsDirectLink" href="https://www.google.com/maps/search/?api=1&amp;query=13.7285,100.5346" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-semibold">
+                <span>Open in Google Maps</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Office Deep-Dive Card (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span id="detailZoneBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Silom / Sathorn
+              </span>
+              <span id="detailTransitBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                Dual BTS + MRT
+              </span>
+            </div>
+            <h3 id="detailName" class="text-lg font-extrabold text-slate-900">Park Silom</h3>
+            <p id="detailAddress" class="text-xs text-slate-500 mt-0.5">1 Convent Rd / 1 Silom Rd, Si Lom, Bang Rak, Bangkok 10500</p>
+          </div>
+          <button id="btnToggleShortlistDetail" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
+            <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+            <span id="lblShortlistBtn">Shortlisted</span>
+          </button>
+        </div>
+
+        <!-- Transit & Specs Grid -->
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+            <div class="text-slate-400 font-medium">BTS / MRT Access</div>
+            <div id="detailTransitText" class="font-semibold text-slate-800 mt-0.5">MRT Si Lom (70m) &bull; BTS Sala Daeng (400m)</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+            <div class="text-slate-400 font-medium">Asking Rent</div>
+            <div id="detailRentText" class="font-bold text-emerald-700 mt-0.5">฿1,300 / sqm / mo</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+            <div class="text-slate-400 font-medium">Building Specs</div>
+            <div id="detailSpecsText" class="font-semibold text-slate-800 mt-0.5">39 Fl &bull; 3.00m ceiling &bull; Q1 2023</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+            <div class="text-slate-400 font-medium">Parking &amp; Power</div>
+            <div id="detailUtilityText" class="font-semibold text-slate-800 mt-0.5">1:100 sqm free &bull; ฿2,800/add'l</div>
+          </div>
+        </div>
+
+        <!-- Commercial Team Fit Note -->
+        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 text-xs text-emerald-950">
+          <div class="font-bold text-emerald-800 mb-0.5 flex items-center gap-1.5">
+            <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>
+            <span>Sales &amp; Marketing Team Fit</span>
+          </div>
+          <p id="detailCommercialNote" class="leading-relaxed text-emerald-900">
+            Direct skybridge access to MRT Si Lom and 4-min walk to BTS Sala Daeng; 5-storey retail podium ideal for client lunches and trade partner meetings.
+          </p>
+        </div>
+
+        <!-- Itemized Cost Breakdown -->
+        <div class="border-t border-slate-200 pt-3">
+          <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">Itemized Cost Breakdown</h4>
+          <dl class="space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <dt class="text-slate-600">Monthly Base Rent (<span id="brkArea">400</span> sqm)</dt>
+              <dd id="brkBaseRent" class="font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-slate-600">Additional Parking (<span id="brkExtraPark">4</span> spaces)</dt>
+              <dd id="brkParking" class="font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-slate-600">Est. Metered Electricity (~10 kWh/sqm)</dt>
+              <dd id="brkElec" class="font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="flex justify-between pt-1.5 border-t border-slate-100 font-bold text-slate-900">
+              <dt>Total Monthly Occupancy</dt>
+              <dd id="brkMonthlyTotal" class="text-emerald-700">—</dd>
+            </div>
+            <div class="flex justify-between pt-1.5 text-slate-600">
+              <dt>One-Time Fit-Out CapEx</dt>
+              <dd id="brkFitOut" class="font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <dt>3-Month Security Deposit (Refundable)</dt>
+              <dd id="brkDeposit" class="font-semibold text-slate-900">—</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Google Maps & Verified Source Actions -->
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a id="btnOpenGmaps" href="https://www.google.com/maps/search/?api=1&amp;query=13.7285,100.5346" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            <i data-lucide="map" class="w-3.5 h-3.5"></i>
+            <span>Open in Google Maps</span>
+          </a>
+          <a id="btnTransitDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.7285,100.5346&amp;travelmode=transit" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">
+            <i data-lucide="train-front" class="w-3.5 h-3.5"></i>
+            <span>Transit Directions</span>
+          </a>
+          <a id="btnOfficeSource" href="https://officespacebangkok.com/property/park-silom/" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span id="lblOfficeSource">Verified Source: Office Space Bangkok</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Monthly Occupancy Cost Comparison</h3>
+            <p class="text-xs text-slate-500">Base Rent vs. Extra Parking &amp; Est. Electricity across filtered buildings</p>
+          </div>
+        </div>
+        <div class="relative h-96">
+          <canvas id="chartMonthly"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 id="chartTcoTitle" class="text-sm font-bold text-slate-900">3-Year Total Cost of Occupancy (TCO)</h3>
+            <p class="text-xs text-slate-500">Cumulative Rent + One-Time Fit-Out CapEx + Operating Costs</p>
+          </div>
+        </div>
+        <div class="relative h-96">
+          <canvas id="chartTCO"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter Bar + Full Office Comparison Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">All Bangkok CBD Candidate Offices</h2>
+          <p class="text-xs text-slate-500">Click any row to highlight on the map and update the cost breakdown; toggle bookmarks to compare.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterZone" aria-label="Filter by CBD zone" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">All Areas (14)</option>
+            <option value="Silom / Sathorn">Silom / Sathorn</option>
+            <option value="Sukhumvit / Asok">Sukhumvit / Asok</option>
+            <option value="Phrom Phong">Phrom Phong</option>
+            <option value="Ploenchit / Wireless">Ploenchit / Wireless</option>
+            <option value="Rama 4 / Lumphini">Rama 4 / Lumphini</option>
+            <option value="Phaya Thai / Ratchathewi">Phaya Thai / Ratchathewi</option>
+            <option value="Ari / Saphan Khwai">Ari / Saphan Khwai</option>
+          </select>
+
+          <select id="filterTransit" aria-label="Filter by transit access" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">All BTS / MRT Access</option>
+            <option value="DUAL">Dual BTS + MRT Only</option>
+            <option value="BTS">Includes BTS</option>
+            <option value="MRT">Includes MRT</option>
+          </select>
+
+          <select id="sortBy" aria-label="Sort offices" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="rentAsc">Sort: Rent/sqm (Low to High)</option>
+            <option value="tcoAsc">Sort: Total Term Cost (Low to High)</option>
+            <option value="rentDesc">Sort: Rent/sqm (High to Low)</option>
+            <option value="ceilingDesc">Sort: Ceiling Height (Highest)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-4 w-10 text-center">Save</th>
+              <th class="py-3 px-4">Building &amp; CBD Zone</th>
+              <th class="py-3 px-4">BTS / MRT Access</th>
+              <th class="py-3 px-4 text-right">Asking Rent</th>
+              <th class="py-3 px-4 text-right">Monthly Total</th>
+              <th class="py-3 px-4 text-right">Upfront Cash</th>
+              <th id="thTermTotal" class="py-3 px-4 text-right">3-Yr TCO</th>
+              <th class="py-3 px-4 text-center">Maps &amp; Source</th>
+            </tr>
+          </thead>
+          <tbody id="officeTableBody" class="divide-y divide-slate-100 text-xs">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Shortlist Side-by-Side Comparison -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bookmark-check" class="w-4 h-4 text-emerald-600"></i>
+          <h2 class="text-sm font-bold text-slate-900">Shortlisted Offices Side-by-Side (<span id="shortlistCount">3</span>)</h2>
+        </div>
+        <button id="btnClearShortlist" type="button" class="text-xs font-semibold text-slate-500 hover:text-rose-600 transition">
+          Clear Shortlist
+        </button>
+      </div>
+      <div id="shortlistGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      </div>
+    </section>
+
+    <!-- Clickable Verified Sources & References -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+          <h2 class="text-sm font-bold text-slate-900">Verified Data Sources &amp; Clickable References</h2>
+        </div>
+        <span class="text-xs text-slate-500">All rates &amp; specs cross-checked against 2026 commercial listings</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <a href="https://www.cushmanwakefield.com/en/thailand/insights/office-fit-out-cost-guide" target="_blank" rel="noopener noreferrer" class="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-emerald-300 hover:bg-emerald-50/40 transition">
+          <div>
+            <div class="font-bold text-slate-900">Cushman &amp; Wakefield — Thailand Office Fit-Out Costs 2026</div>
+            <div class="text-slate-500 mt-0.5">Benchmarks: $57/sqft Basic Hybrid, $91/sqft Bangkok Avg, $160/sqft High-Spec</div>
+          </div>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
+        </a>
+        <a href="https://finance.biggo.com/news/c08aabee-b3ac-4355-9f56-c882fa23d373" target="_blank" rel="noopener noreferrer" class="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-emerald-300 hover:bg-emerald-50/40 transition">
+          <div>
+            <div class="font-bold text-slate-900">USD / THB Exchange Rate Reference (Dec 18, 2026)</div>
+            <div class="text-slate-500 mt-0.5">Converted at 34.23 THB/USD for USD view and fit-out cost conversions</div>
+          </div>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
+        </a>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">Individual Building Listing Sources (14)</h3>
+        <div id="sourcesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer: Methodology & GitHub Hosting Notes -->
+    <footer class="bg-slate-900 text-slate-300 rounded-2xl p-5 text-xs space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-white">Methodology, Data Sources &amp; GitHub Pages Ready</span>
+        <span class="text-emerald-400 font-semibold">Single-File Static HTML &bull; Zero API Keys Required</span>
+      </div>
+      <p class="leading-relaxed text-slate-400">
+        Asking rents, building specs, parking fees, and electricity rates reflect Dec 2026 indicative listings from Bangkok Office Finder, CBRE Thailand, and Office Space Bangkok (exclusive of 7% VAT and negotiated rent-free fit-out periods). Fit-out cost tiers are derived from Cushman &amp; Wakefield's <em>Thailand Office Fit Out Costs Insights 2026</em> ($57 basic hybrid, $91 Bangkok average, $160 high-spec USD/sq ft) converted at 34.23 THB/USD (Dec 18, 2026). To host on GitHub Pages, upload this file as <code class="text-emerald-300">index.html</code> to your repository and enable GitHub Pages under repository Settings &rarr; Pages.
+      </p>
+    </footer>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast fixed bottom-5 right-5 z-50 opacity-0 pointer-events-none translate-y-2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMessage">Copied to clipboard</span>
+  </div>
+
+  <script>
+    (function () {
+      const FX_THB_PER_USD = 34.23;
+
+      const ZONE_COLORS = {
+        'Silom / Sathorn': '#059669',
+        'Sukhumvit / Asok': '#0284c7',
+        'Phrom Phong': '#0d9488',
+        'Ploenchit / Wireless': '#7c3aed',
+        'Rama 4 / Lumphini': '#d97706',
+        'Phaya Thai / Ratchathewi': '#e11d48',
+        'Ari / Saphan Khwai': '#4f46e5'
+      };
+
+      const OFFICES = [
+        {
+          id: 'park-silom',
+          name: 'Park Silom',
+          zone: 'Silom / Sathorn',
+          address: '1 Convent Rd / 1 Silom Rd, Si Lom, Bang Rak, Bangkok 10500',
+          rentPerSqm: 1300,
+          rentNote: '฿1,300/sqm asking (Grade A)',
+          transitType: 'DUAL',
+          transitSummary: 'MRT Si Lom (70m skybridge) & BTS Sala Daeng (400m)',
+          floors: 39,
+          yearBuilt: 'Q1 2023',
+          ceilingM: 3.00,
+          freeParkingRatio: 100,
+          addParkingFee: 2800,
+          parkingNote: '1,000+ spaces; est. ฿2,800/add\'l',
+          elecRate: 6.00,
+          certifications: 'Modern Grade A (2023)',
+          lat: 13.7285,
+          lng: 100.5346,
+          sourceName: 'Office Space Bangkok',
+          sourceUrl: 'https://officespacebangkok.com/property/park-silom/',
+          commercialFit: 'Newest Grade A tower in core Silom with a 5-storey retail podium and green plaza—ideal for client meetings, trade partner lunches, and strong employer branding for Sales & Marketing talent.'
+        },
+        {
+          id: 'exchange-tower',
+          name: 'Exchange Tower',
+          zone: 'Sukhumvit / Asok',
+          address: '388 Sukhumvit Rd, Khlong Toei, Bangkok 10110',
+          rentPerSqm: 1200,
+          rentNote: '฿1,200/sqm asking (Grade A)',
+          transitType: 'DUAL',
+          transitSummary: 'BTS Asok (220m) & MRT Sukhumvit (230m) direct skybridge',
+          floors: 42,
+          yearBuilt: '2005',
+          ceilingM: 2.60,
+          freeParkingRatio: 100,
+          addParkingFee: 2800,
+          parkingNote: '฿2,800/mo add\'l space',
+          elecRate: 6.50,
+          certifications: 'LEED EBOM Gold',
+          lat: 13.73543,
+          lng: 100.56161,
+          sourceName: 'Bangkok Office Finder (Sep 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/exchange-tower',
+          commercialFit: 'Premier Asok-Sukhumvit interchange hub with column-free floors, raised flooring, and instant dual BTS/MRT access for sales reps travelling across Bangkok.'
+        },
+        {
+          id: 'interchange-21',
+          name: 'Interchange 21',
+          zone: 'Sukhumvit / Asok',
+          address: '399 Sukhumvit Rd, Khlong Toei Nuea, Watthana, Bangkok 10110',
+          rentPerSqm: 1000,
+          rentNote: '฿900–1,100/sqm (CBRE)',
+          transitType: 'DUAL',
+          transitSummary: 'BTS Asok (190m) & MRT Sukhumvit (120m) direct skybridge',
+          floors: 35,
+          yearBuilt: '2008',
+          ceilingM: 2.70,
+          freeParkingRatio: 100,
+          addParkingFee: 2800,
+          parkingNote: 'Est. ฿2,800/mo add\'l space',
+          elecRate: 6.50,
+          certifications: 'Targeting LEED Gold',
+          lat: 13.73656,
+          lng: 100.56205,
+          sourceName: 'CBRE Thailand',
+          sourceUrl: 'https://property.cbre.co.th/property/interchange-21',
+          commercialFit: 'Lowest asking rent among dual BTS+MRT interchange towers, linked directly into Terminal 21/Asok transit hub—strongest value pick for a growing commercial team.'
+        },
+        {
+          id: 'empire-tower',
+          name: 'Empire Tower (The Empire)',
+          zone: 'Silom / Sathorn',
+          address: '195 Sathon Tai Rd, Yan Nawa, Sathon, Bangkok 10120',
+          rentPerSqm: 1080,
+          rentNote: '฿1,080/sqm asking (Grade A)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Chong Nonsi (direct skybridge) & BTS Saint Louis',
+          floors: 58,
+          yearBuilt: '1999 (Redeveloped)',
+          ceilingM: 2.60,
+          freeParkingRatio: 100,
+          addParkingFee: 2900,
+          parkingNote: '1:100 sqm free; ฿2,900/add\'l',
+          elecRate: 6.00,
+          certifications: 'Face-ID Access & Retail Podium',
+          lat: 13.7203,
+          lng: 100.5303,
+          sourceName: 'Bangkok Office Finder (Nov 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/empire-tower',
+          commercialFit: 'Iconic Sathorn corporate hub with large flexible floor plates, extensive dining/retail podium, and competitive rent for larger Sales & Marketing teams.'
+        },
+        {
+          id: 'q-house-lumpini',
+          name: 'Q House Lumpini',
+          zone: 'Rama 4 / Lumphini',
+          address: '1 South Sathon Rd, Thung Maha Mek, Sathon, Bangkok 10120',
+          rentPerSqm: 1100,
+          rentNote: '฿1,100/sqm asking (Grade A)',
+          transitType: 'MRT',
+          transitSummary: 'MRT Lumphini (150m / 2-min walk)',
+          floors: 38,
+          yearBuilt: '2006',
+          ceilingM: 2.90,
+          freeParkingRatio: 100,
+          addParkingFee: 2500,
+          parkingNote: '985 spaces; ฿2,500/add\'l',
+          elecRate: 5.00,
+          certifications: 'Grade A + Retail Podium',
+          lat: 13.72529,
+          lng: 100.54421,
+          sourceName: 'Bangkok Office Finder (Sep 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/q-house-lumpini',
+          commercialFit: 'High 2.90m ceilings, lowest metered electricity rate (฿5.00/unit) and lower extra parking fees, right at the Sathorn–Rama 4 expressway & MRT Lumphini gateway.'
+        },
+        {
+          id: 'singha-complex',
+          name: 'Singha Complex',
+          zone: 'Sukhumvit / Asok',
+          address: '1788 New Petchaburi Rd, Bang Kapi, Huai Khwang, Bangkok 10310',
+          rentPerSqm: 1300,
+          rentNote: '฿1,300/sqm asking (Grade A)',
+          transitType: 'MRT',
+          transitSummary: 'MRT Phetchaburi (130m) & ARL Makkasan (1 stop to BTS Asok)',
+          floors: 42,
+          yearBuilt: '2018',
+          ceilingM: 3.20,
+          freeParkingRatio: 100,
+          addParkingFee: 2500,
+          parkingNote: '1:100 sqm free; ฿2,500/add\'l',
+          elecRate: 6.00,
+          certifications: 'Grade A Mixed-Use',
+          lat: 13.74809,
+          lng: 100.56385,
+          sourceName: 'Bangkok Office Finder (Nov 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/singha-complex',
+          commercialFit: 'Tall 3.20m ceilings with abundant daylight and direct Airport Rail Link / MRT Phetchaburi connectivity—great for FMCG/beverage brand showcase spaces.'
+        },
+        {
+          id: 'athenee-tower',
+          name: 'Athenee Tower',
+          zone: 'Ploenchit / Wireless',
+          address: '63 Witthayu Rd (Wireless Rd), Lumphini, Pathum Wan, Bangkok 10330',
+          rentPerSqm: 1400,
+          rentNote: '฿1,400/sqm (fitted from ฿1,100)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Phloen Chit (350m / 4–5 min walk)',
+          floors: 34,
+          yearBuilt: '2008',
+          ceilingM: 2.75,
+          freeParkingRatio: 100,
+          addParkingFee: 3000,
+          parkingNote: '1:100 sqm free; ฿3,000/add\'l',
+          elecRate: 6.00,
+          certifications: 'LEED & WELL Certified',
+          lat: 13.7410,
+          lng: 100.5475,
+          sourceName: 'Bangkok Office Finder (Nov 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/athenee-tower',
+          commercialFit: 'Prestigious Wireless Road corporate address surrounded by 5-star hotels (The Athenee, Okura) and Central Embassy—ideal for executive & key-account client hosting.'
+        },
+        {
+          id: 'one-bangkok',
+          name: 'One Bangkok',
+          zone: 'Rama 4 / Lumphini',
+          address: '57 Wireless Rd (Rama IV corner), Lumphini, Pathum Wan, Bangkok 10330',
+          rentPerSqm: 1500,
+          rentNote: '฿1,500/sqm bare (฿1,600 fitted)',
+          transitType: 'DUAL',
+          transitSummary: 'MRT Lumphini (direct link) & BTS Sala Daeng (~800m)',
+          floors: 43,
+          yearBuilt: '2024–2025',
+          ceilingM: 2.70,
+          freeParkingRatio: 100,
+          addParkingFee: 3000,
+          parkingNote: '1:100 sqm free; ฿3,000/add\'l',
+          elecRate: 6.50,
+          certifications: 'Targeting LEED & WELL',
+          lat: 13.72709,
+          lng: 100.54728,
+          sourceName: 'Bangkok Office Finder (Nov 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/one-bangkok',
+          commercialFit: 'Bangkok\'s flagship smart mixed-use district with UV-C/PM2.5 air filtration, touchless access, and massive retail/F&B ecosystem for maximum brand prestige.'
+        },
+        {
+          id: 'park-ventures',
+          name: 'Park Ventures Ecoplex',
+          zone: 'Ploenchit / Wireless',
+          address: '57 Wireless Rd (Ploenchit corner), Lumphini, Pathum Wan, Bangkok 10330',
+          rentPerSqm: 1500,
+          rentNote: '฿1,300–1,600/sqm (JLL / Grade A)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Phloen Chit (15–28m / 1-min direct skybridge)',
+          floors: 34,
+          yearBuilt: '2011',
+          ceilingM: 2.90,
+          freeParkingRatio: 100,
+          addParkingFee: 3000,
+          parkingNote: '1:100 sqm free; est. ฿3,000/add\'l',
+          elecRate: 6.00,
+          certifications: 'LEED Platinum',
+          lat: 13.7431,
+          lng: 100.5490,
+          sourceName: 'JLL Thailand & Amazing Properties',
+          sourceUrl: 'https://property.jll.co.th/en-th/listings/park-ventures-ecoplex-57-wireless-road-lumphini',
+          commercialFit: 'Direct 1-minute skybridge to BTS Phloen Chit with column-free floors, LEED Platinum credentials, and The Okura Prestige hotel upstairs for high-profile client hosting.'
+        },
+        {
+          id: 'bhiraj-emquartier',
+          name: 'BHIRAJ TOWER at EmQuartier',
+          zone: 'Phrom Phong',
+          address: '689 Sukhumvit Rd, Khlong Tan Nuea, Watthana, Bangkok 10110',
+          rentPerSqm: 1250,
+          rentNote: '฿1,200–1,400/sqm (Grade A)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Phrom Phong (direct skywalk / 270m)',
+          floors: 45,
+          yearBuilt: '2015',
+          ceilingM: 2.85,
+          freeParkingRatio: 100,
+          addParkingFee: 2800,
+          parkingNote: '1:100 sqm free; est. ฿2,800/add\'l',
+          elecRate: 6.00,
+          certifications: 'Grade A EM District Hub',
+          lat: 13.7315,
+          lng: 100.5692,
+          sourceName: 'Amazing Properties Bangkok',
+          sourceUrl: 'https://amazingproperties.org/buildings/bhiraj-tower-at-emquartier',
+          commercialFit: 'Integrated into EmQuartier (EM District) with direct BTS Phrom Phong skywalk—exceptional retail/F&B dining options for FMCG trade buyers and creative marketing talent.'
+        },
+        {
+          id: 'the-unicorn-phayathai',
+          name: 'The Unicorn Phayathai',
+          zone: 'Phaya Thai / Ratchathewi',
+          address: '18 Phaya Thai Rd, Thung Phaya Thai, Ratchathewi, Bangkok 10400',
+          rentPerSqm: 900,
+          rentNote: '฿900–1,000/sqm (BOF / JLL)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Phaya Thai (direct link) & ARL Phaya Thai (200m)',
+          floors: 51,
+          yearBuilt: 'Q2 2023',
+          ceilingM: 3.00,
+          freeParkingRatio: 100,
+          addParkingFee: 2500,
+          parkingNote: '1:100 sqm free; ฿2,500/add\'l',
+          elecRate: 6.00,
+          certifications: 'LEED Gold + Eastin Grand Hotel',
+          lat: 13.75671,
+          lng: 100.53491,
+          sourceName: 'Bangkok Office Finder (Sep 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/the-unicorn',
+          commercialFit: '2023 LEED Gold mixed-use tower with 3.00m ceilings directly linked to BTS & Airport Rail Link Phaya Thai—ideal for regional commercial teams flying via Suvarnabhumi.'
+        },
+        {
+          id: 'spring-tower',
+          name: 'Spring Tower',
+          zone: 'Phaya Thai / Ratchathewi',
+          address: '188 Phaya Thai Rd, Thung Phaya Thai, Ratchathewi, Bangkok 10400',
+          rentPerSqm: 950,
+          rentNote: '฿950/sqm asking (CBRE / BOF)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Ratchathewi (2-min walk) & near ARL Phaya Thai',
+          floors: 27,
+          yearBuilt: '2019',
+          ceilingM: 3.00,
+          freeParkingRatio: 100,
+          addParkingFee: 2500,
+          parkingNote: '1:100 sqm free; ฿2,500/add\'l',
+          elecRate: 6.00,
+          certifications: 'LEED Gold Certified',
+          lat: 13.7519,
+          lng: 100.5316,
+          sourceName: 'Bangkok Office Finder & CBRE (Sep 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/spring-tower',
+          commercialFit: 'LEED Gold Grade A tower with 3.00m ceilings just 1 BTS stop from Siam and 2 minutes from BTS Ratchathewi (future MRT Orange Line interchange).'
+        },
+        {
+          id: 'pearl-bangkok',
+          name: 'Pearl Bangkok',
+          zone: 'Ari / Saphan Khwai',
+          address: '1177 Phahonyothin Rd, Samsen Nai, Phaya Thai, Bangkok 10400',
+          rentPerSqm: 1000,
+          rentNote: '฿1,000–1,500/sqm (BOF / JLL)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Ari (210m / 4-min walk)',
+          floors: 25,
+          yearBuilt: '2017',
+          ceilingM: 3.50,
+          freeParkingRatio: 100,
+          addParkingFee: 2500,
+          parkingNote: '1:100 sqm free; ฿2,500/add\'l',
+          elecRate: 5.50,
+          certifications: 'LEED Gold Iconic Design',
+          lat: 13.7797,
+          lng: 100.5446,
+          sourceName: 'Bangkok Office Finder (Sep 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/pearl-bangkok',
+          commercialFit: 'Iconic LEED Gold landmark with towering 3.50m ceilings and low ฿5.50/kWh power near BTS Ari—great for attracting young marketing talent and north-Bangkok commuters.'
+        },
+        {
+          id: 'the-rice-tower',
+          name: 'The Rice Tower',
+          zone: 'Ari / Saphan Khwai',
+          address: '1467/7-8 Phahonyothin Rd, Samsen Nai, Phaya Thai, Bangkok 10400',
+          rentPerSqm: 700,
+          rentNote: '฿650–750/sqm (BOF Nov 2026)',
+          transitType: 'BTS',
+          transitSummary: 'BTS Saphan Khwai (350m / 5-min walk)',
+          floors: 26,
+          yearBuilt: '2022',
+          ceilingM: 3.00,
+          freeParkingRatio: 100,
+          addParkingFee: 3000,
+          parkingNote: '1:100 sqm free; ฿3,000/add\'l',
+          elecRate: 7.00,
+          certifications: 'LEED Gold (2022)',
+          lat: 13.78977,
+          lng: 100.54826,
+          sourceName: 'Bangkok Office Finder (Nov 2026)',
+          sourceUrl: 'https://bangkokofficefinder.com/en/office/the-rice-by-srisupharaj',
+          commercialFit: 'Lowest asking rent in this shortlist (฿650–750/sqm) in a 2022 LEED Gold tower with 3.00m ceilings, PM2.5 air filtration, and K.Kwai Market dining podium.'
+        }
+      ];
+
+      // Application state
+      const state = {
+        headcount: 40,
+        sqmPerHead: 10,
+        fitOutPerSqm: 33500,
+        leaseMonths: 36,
+        extraParking: 4,
+        currency: 'THB',
+        filterZone: 'ALL',
+        filterTransit: 'ALL',
+        sortBy: 'rentAsc',
+        selectedId: 'park-silom',
+        mapTab: 'leaflet',
+        shortlist: ['park-silom', 'exchange-tower', 'interchange-21']
+      };
+
+      // Restore saved shortlist safely
+      try {
+        const saved = localStorage.getItem('malee_cbd_shortlist');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.shortlist = parsed.filter(id => OFFICES.some(o => o.id === id));
+          }
+        }
+      } catch (e) {}
+
+      function saveShortlist() {
+        try {
+          localStorage.setItem('malee_cbd_shortlist', JSON.stringify(state.shortlist));
+        } catch (e) {}
+      }
+
+      function calcCosts(office) {
+        const areaSqm = Math.max(10, state.headcount * state.sqmPerHead);
+        const monthlyRent = areaSqm * office.rentPerSqm;
+        const freeParking = Math.floor(areaSqm / office.freeParkingRatio);
+        const monthlyParking = state.extraParking * office.addParkingFee;
+        const estMonthlyElec = areaSqm * 10 * office.elecRate;
+        const monthlyTotal = monthlyRent + monthlyParking + estMonthlyElec;
+        const securityDeposit = monthlyRent * 3;
+        const fitOutCapex = areaSqm * state.fitOutPerSqm;
+        const upfrontCash = securityDeposit + monthlyRent + fitOutCapex;
+        const termRent = monthlyRent * state.leaseMonths;
+        const termOpex = (monthlyParking + estMonthlyElec) * state.leaseMonths;
+        const termTotalCost = termRent + termOpex + fitOutCapex;
+        const costPerHeadMonth = monthlyTotal / Math.max(1, state.headcount);
+
+        return {
+          areaSqm,
+          monthlyRent,
+          freeParking,
+          monthlyParking,
+          estMonthlyElec,
+          monthlyTotal,
+          securityDeposit,
+          fitOutCapex,
+          upfrontCash,
+          termRent,
+          termOpex,
+          termTotalCost,
+          costPerHeadMonth
+        };
+      }
+
+      function fmtMoney(thbAmount, compact = false) {
+        const val = state.currency === 'USD' ? thbAmount / FX_THB_PER_USD : thbAmount;
+        const symbol = state.currency === 'USD' ? '$' : '฿';
+        if (compact) {
+          if (Math.abs(val) >= 1_000_000) {
+            return symbol + (val / 1_000_000).toFixed(2) + 'M';
+          }
+          if (Math.abs(val) >= 1_000) {
+            return symbol + Math.round(val / 1_000).toLocaleString() + 'K';
+          }
+        }
+        return symbol + Math.round(val).toLocaleString();
+      }
+
+      function getFilteredOffices() {
+        let list = OFFICES.filter(o => {
+          if (state.filterZone !== 'ALL' && o.zone !== state.filterZone) return false;
+          if (state.filterTransit === 'DUAL' && o.transitType !== 'DUAL') return false;
+          if (state.filterTransit === 'BTS' && o.transitType !== 'BTS' && o.transitType !== 'DUAL') return false;
+          if (state.filterTransit === 'MRT' && o.transitType !== 'MRT' && o.transitType !== 'DUAL') return false;
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (state.sortBy === 'rentAsc') return a.rentPerSqm - b.rentPerSqm;
+          if (state.sortBy === 'rentDesc') return b.rentPerSqm - a.rentPerSqm;
+          if (state.sortBy === 'ceilingDesc') return b.ceilingM - a.ceilingM;
+          if (state.sortBy === 'tcoAsc') return calcCosts(a).termTotalCost - calcCosts(b).termTotalCost;
+          return 0;
+        });
+
+        return list;
+      }
+
+      // Leaflet Map initialization
+      let map = null;
+      let markersLayer = null;
+      const markerById = {};
+
+      function initMap() {
+        map = L.map('cbdMap', {
+          center: [13.754, 100.548],
+          zoom: 12,
+          scrollWheelZoom: true
+        });
+
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',
+          maxZoom: 18
+        }).addTo(map);
+
+        markersLayer = L.layerGroup().addTo(map);
+      }
+
+      function renderMapMarkers(filtered) {
+        if (!map || !markersLayer) return;
+        markersLayer.clearLayers();
+
+        filtered.forEach((office, idx) => {
+          const isSelected = office.id === state.selectedId;
+          const color = ZONE_COLORS[office.zone] || '#059669';
+          const costs = calcCosts(office);
+
+          const icon = L.divIcon({
+            className: 'custom-pin-wrapper',
+            html: `<div class="custom-pin ${isSelected ? 'selected' : ''}" style="background:${color}; width:${isSelected ? 34 : 28}px; height:${isSelected ? 34 : 28}px;">${idx + 1}</div>`,
+            iconSize: isSelected ? [34, 34] : [28, 28],
+            iconAnchor: isSelected ? [17, 17] : [14, 14]
+          });
+
+          const marker = L.marker([office.lat, office.lng], { icon })
+            .addTo(markersLayer)
+            .bindPopup(`
+              <div style="min-width:200px; font-family:Inter,sans-serif;">
+                <div style="font-weight:700; font-size:13px; color:#0f172a;">${office.name}</div>
+                <div style="font-size:11px; color:#64748b; margin-bottom:4px;">${office.zone} &bull; ${office.transitSummary}</div>
+                <div style="font-size:12px; font-weight:700; color:#059669;">${fmtMoney(office.rentPerSqm)}/sqm/mo &bull; ${fmtMoney(costs.monthlyTotal, true)}/mo</div>
+                <div style="margin-top:6px;">
+                  <a href="https://www.google.com/maps/search/?api=1&query=${office.lat},${office.lng}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600; color:#0284c7; text-decoration:underline;">Open in Google Maps &rarr;</a>
+                </div>
+              </div>
+            `);
+
+          marker.on('click', () => {
+            state.selectedId = office.id;
+            renderAll();
+          });
+
+          markerById[office.id] = marker;
+        });
+      }
+
+      // Charts
+      let chartMonthly = null;
+      let chartTCO = null;
+
+      function renderCharts(filtered) {
+        const labels = filtered.map(o => o.name.replace(' (The Empire)', ''));
+        const div = state.currency === 'USD' ? FX_THB_PER_USD : 1;
+        const unitLabel = state.currency === 'USD' ? 'USD ($)' : 'THB (฿)';
+
+        const monthlyRentData = filtered.map(o => Math.round(calcCosts(o).monthlyRent / div));
+        const monthlyOpexData = filtered.map(o => Math.round((calcCosts(o).monthlyParking + calcCosts(o).estMonthlyElec) / div));
+
+        const termRentData = filtered.map(o => Math.round(calcCosts(o).termRent / div));
+        const termFitOutData = filtered.map(o => Math.round(calcCosts(o).fitOutCapex / div));
+        const termOpexData = filtered.map(o => Math.round(calcCosts(o).termOpex / div));
+
+        const ctxM = document.getElementById('chartMonthly').getContext('2d');
+        if (chartMonthly) chartMonthly.destroy();
+        chartMonthly = new Chart(ctxM, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Base Rent',
+                data: monthlyRentData,
+                backgroundColor: filtered.map(o => o.id === state.selectedId ? '#059669' : '#10b981cc'),
+                borderRadius: 4
+              },
+              {
+                label: 'Extra Parking & Est. Power',
+                data: monthlyOpexData,
+                backgroundColor: '#f59e0bcc',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                stacked: true,
+                ticks: {
+                  callback: (v) => (state.currency === 'USD' ? '$' : '฿') + (v >= 1000 ? (v / 1000).toFixed(0) + 'K' : v),
+                  font: { size: 11 }
+                },
+                grid: { color: '#f1f5f9' }
+              },
+              y: {
+                stacked: true,
+                ticks: { font: { size: 11, weight: '600' } },
+                grid: { display: false }
+              }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${state.currency === 'USD' ? '$' : '฿'}${ctx.raw.toLocaleString()}`
+                }
+              }
+            },
+            onClick: (_, elements) => {
+              if (elements.length > 0) {
+                const clicked = filtered[elements[0].index];
+                if (clicked) {
+                  state.selectedId = clicked.id;
+                  renderAll();
+                }
+              }
+            }
+          }
+        });
+
+        const ctxT = document.getElementById('chartTCO').getContext('2d');
+        if (chartTCO) chartTCO.destroy();
+        chartTCO = new Chart(ctxT, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Total Lease Rent',
+                data: termRentData,
+                backgroundColor: '#0284c7cc',
+                borderRadius: 4
+              },
+              {
+                label: 'One-Time Fit-Out CapEx',
+                data: termFitOutData,
+                backgroundColor: '#7c3aedcc',
+                borderRadius: 4
+              },
+              {
+                label: 'Parking & Est. Power',
+                data: termOpexData,
+                backgroundColor: '#f59e0bcc',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                stacked: true,
+                ticks: { font: { size: 10, weight: '600' } },
+                grid: { display: false }
+              },
+              y: {
+                stacked: true,
+                title: { display: true, text: unitLabel, font: { size: 11 } },
+                ticks: {
+                  callback: (v) => (state.currency === 'USD' ? '$' : '฿') + (v >= 1_000_000 ? (v / 1_000_000).toFixed(1) + 'M' : (v / 1000).toFixed(0) + 'K'),
+                  font: { size: 11 }
+                },
+                grid: { color: '#f1f5f9' }
+              }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${state.currency === 'USD' ? '$' : '฿'}${ctx.raw.toLocaleString()}`
+                }
+              }
+            },
+            onClick: (_, elements) => {
+              if (elements.length > 0) {
+                const clicked = filtered[elements[0].index];
+                if (clicked) {
+                  state.selectedId = clicked.id;
+                  renderAll();
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderSelectedDetail(office) {
+        const costs = calcCosts(office);
+        const years = Math.round(state.leaseMonths / 12);
+
+        // KPI Strip
+        document.getElementById('kpiOfficeName').textContent = office.name;
+        document.getElementById('kpiOfficeSubtitle').textContent = `${office.zone} • ${office.transitSummary}`;
+        document.getElementById('kpiMonthlyTotal').textContent = fmtMoney(costs.monthlyTotal);
+        document.getElementById('kpiMonthlySub').textContent = `Base rent ${fmtMoney(costs.monthlyRent)} + opex ${fmtMoney(costs.monthlyParking + costs.estMonthlyElec)}`;
+        document.getElementById('kpiUpfrontCash').textContent = fmtMoney(costs.upfrontCash, true);
+        document.getElementById('kpiUpfrontSub').textContent = `Fit-out ${fmtMoney(costs.fitOutCapex, true)} + 3-mo deposit ${fmtMoney(costs.securityDeposit, true)}`;
+        document.getElementById('kpiTermLabel').textContent = `${years}-Year Total Cost (TCO)`;
+        document.getElementById('kpiTermTotal').textContent = fmtMoney(costs.termTotalCost, true);
+        document.getElementById('kpiTermSub').textContent = `${state.leaseMonths} mos rent + opex + fit-out`;
+        document.getElementById('kpiPerStaff').textContent = fmtMoney(costs.costPerHeadMonth);
+        document.getElementById('kpiPerStaffSub').textContent = `${fmtMoney(office.rentPerSqm)}/sqm × ${state.sqmPerHead} sqm/staff`;
+
+        // Detail Card
+        document.getElementById('detailZoneBadge').textContent = office.zone;
+        document.getElementById('detailTransitBadge').textContent =
+          office.transitType === 'DUAL' ? 'Dual BTS + MRT' : (office.transitType === 'BTS' ? 'BTS Access' : 'MRT Access');
+        document.getElementById('detailName').textContent = office.name;
+        document.getElementById('detailAddress').textContent = office.address;
+        document.getElementById('detailTransitText').textContent = office.transitSummary;
+        document.getElementById('detailRentText').textContent = `${fmtMoney(office.rentPerSqm)} / sqm / mo`;
+        document.getElementById('detailSpecsText').textContent = `${office.floors} Fl • ${office.ceilingM.toFixed(2)}m ceiling • ${office.yearBuilt}`;
+        document.getElementById('detailUtilityText').textContent = `${costs.freeParking} free spaces • ${fmtMoney(office.addParkingFee)}/add'l • ฿${office.elecRate.toFixed(2)}/kWh`;
+        document.getElementById('detailCommercialNote').textContent = office.commercialFit;
+
+        // Itemized Breakdown
+        document.getElementById('brkArea').textContent = costs.areaSqm.toLocaleString();
+        document.getElementById('brkBaseRent').textContent = fmtMoney(costs.monthlyRent);
+        document.getElementById('brkExtraPark').textContent = state.extraParking;
+        document.getElementById('brkParking').textContent = fmtMoney(costs.monthlyParking);
+        document.getElementById('brkElec').textContent = fmtMoney(costs.estMonthlyElec);
+        document.getElementById('brkMonthlyTotal').textContent = fmtMoney(costs.monthlyTotal);
+        document.getElementById('brkFitOut').textContent = fmtMoney(costs.fitOutCapex);
+        document.getElementById('brkDeposit').textContent = fmtMoney(costs.securityDeposit);
+
+        // Shortlist button state
+        const isShortlisted = state.shortlist.includes(office.id);
+        const btnSL = document.getElementById('btnToggleShortlistDetail');
+        document.getElementById('lblShortlistBtn').textContent = isShortlisted ? 'Shortlisted' : 'Shortlist';
+        btnSL.className = isShortlisted
+          ? 'shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition'
+          : 'shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+
+        // Google Maps links & iframe
+        const query = encodeURIComponent(`${office.name} Bangkok`);
+        const gmapsEmbedUrl = `https://maps.google.com/maps?q=${office.lat},${office.lng}&z=16&output=embed`;
+        const gmapsOpenUrl = `https://www.google.com/maps/search/?api=1&query=${office.lat},${office.lng}`;
+        const gmapsDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${office.lat},${office.lng}&travelmode=transit`;
+
+        const iframe = document.getElementById('googleMapsIframe');
+        if (iframe.getAttribute('data-office-id') !== office.id) {
+          iframe.src = gmapsEmbedUrl;
+          iframe.setAttribute('data-office-id', office.id);
+        }
+        document.getElementById('gmapsCaption').textContent = `Google Maps view: ${office.name} (${office.address})`;
+        document.getElementById('gmapsDirectLink').href = gmapsOpenUrl;
+        document.getElementById('btnOpenGmaps').href = gmapsOpenUrl;
+        document.getElementById('btnTransitDirections').href = gmapsDirUrl;
+        document.getElementById('btnOfficeSource').href = office.sourceUrl;
+        document.getElementById('lblOfficeSource').textContent = `Verified Source: ${office.sourceName}`;
+      }
+
+      function renderTable(filtered) {
+        const tbody = document.getElementById('officeTableBody');
+        const years = Math.round(state.leaseMonths / 12);
+        document.getElementById('thTermTotal').textContent = `${years}-Yr TCO`;
+        document.getElementById('chartTcoTitle').textContent = `${years}-Year Total Cost of Occupancy (TCO)`;
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-8 text-center text-slate-500">
+                No offices match the selected filters. Try resetting the zone or transit filter.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((o, idx) => {
+          const c = calcCosts(o);
+          const isSelected = o.id === state.selectedId;
+          const isSaved = state.shortlist.includes(o.id);
+          const dotColor = ZONE_COLORS[o.zone] || '#059669';
+
+          return `
+            <tr data-office-id="${o.id}" class="cursor-pointer transition ${isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}">
+              <td class="py-3 px-4 text-center">
+                <button type="button" data-action="shortlist" data-id="${o.id}" aria-label="Toggle shortlist for ${o.name}"
+                  class="w-7 h-7 rounded-lg inline-flex items-center justify-center border transition ${isSaved ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-400 hover:text-emerald-600'}">
+                  ${isSaved ? '★' : '☆'}
+                </button>
+              </td>
+              <td class="py-3 px-4">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:${dotColor}">${idx + 1}</span>
+                  <div>
+                    <div class="font-bold text-slate-900">${o.name}</div>
+                    <div class="text-[11px] text-slate-500">${o.zone} &bull; ${o.floors}F &bull; ${o.ceilingM.toFixed(2)}m</div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-4 text-slate-700 max-w-xs">
+                <div class="font-medium">${o.transitSummary}</div>
+                <div class="text-[11px] text-slate-400">${o.certifications}</div>
+              </td>
+              <td class="py-3 px-4 text-right font-bold text-emerald-700 whitespace-nowrap">${fmtMoney(o.rentPerSqm)}/sqm</td>
+              <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${fmtMoney(c.monthlyTotal)}</td>
+              <td class="py-3 px-4 text-right text-slate-700 whitespace-nowrap">${fmtMoney(c.upfrontCash, true)}</td>
+              <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${fmtMoney(c.termTotalCost, true)}</td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <a href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener noreferrer" data-action="external"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-sky-700">
+                    Maps &rarr;
+                  </a>
+                  <a href="${o.sourceUrl}" target="_blank" rel="noopener noreferrer" data-action="external" title="Source: ${o.sourceName}"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700">
+                    Source &rarr;
+                  </a>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderShortlist() {
+        const grid = document.getElementById('shortlistGrid');
+        const savedOffices = state.shortlist
+          .map(id => OFFICES.find(o => o.id === id))
+          .filter(Boolean);
+
+        document.getElementById('shortlistCount').textContent = savedOffices.length;
+
+        if (savedOffices.length === 0) {
+          grid.innerHTML = `
+            <div class="col-span-full bg-slate-50 border border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500">
+              No offices shortlisted yet. Click the star (☆) in the table above to compare top candidates side-by-side.
+            </div>`;
+          return;
+        }
+
+        const years = Math.round(state.leaseMonths / 12);
+        const minTco = Math.min(...savedOffices.map(o => calcCosts(o).termTotalCost));
+
+        grid.innerHTML = savedOffices.map(o => {
+          const c = calcCosts(o);
+          const isBestValue = c.termTotalCost === minTco && savedOffices.length > 1;
+          return `
+            <div class="rounded-xl border ${o.id === state.selectedId ? 'border-emerald-400 ring-2 ring-emerald-100' : 'border-slate-200'} bg-slate-50/60 p-4 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold text-slate-900">${o.name}</div>
+                    <div class="text-[11px] text-slate-500">${o.zone}</div>
+                  </div>
+                  ${isBestValue ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Lowest TCO</span>' : ''}
+                </div>
+                <div class="mt-2 text-[11px] text-slate-600">${o.transitSummary}</div>
+                <dl class="mt-3 space-y-1 text-xs border-t border-slate-200 pt-2">
+                  <div class="flex justify-between"><dt class="text-slate-500">Asking Rent</dt><dd class="font-bold text-emerald-700">${fmtMoney(o.rentPerSqm)}/sqm</dd></div>
+                  <div class="flex justify-between"><dt class="text-slate-500">Monthly Total</dt><dd class="font-semibold text-slate-900">${fmtMoney(c.monthlyTotal)}</dd></div>
+                  <div class="flex justify-between"><dt class="text-slate-500">Upfront Cash</dt><dd class="font-semibold text-slate-900">${fmtMoney(c.upfrontCash, true)}</dd></div>
+                  <div class="flex justify-between"><dt class="text-slate-500">${years}-Yr TCO</dt><dd class="font-extrabold text-slate-900">${fmtMoney(c.termTotalCost, true)}</dd></div>
+                </dl>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" data-action="select-card" data-id="${o.id}" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 transition">
+                  Inspect on Map
+                </button>
+                <button type="button" data-action="remove-shortlist" data-id="${o.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-semibold text-slate-500 transition">
+                  Remove
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        const area = state.headcount * state.sqmPerHead;
+        document.getElementById('valHeadcount').textContent = `${state.headcount} staff`;
+        document.getElementById('valSqmPerHead').textContent = `${state.sqmPerHead} sqm`;
+        document.getElementById('valExtraParking').textContent = `${state.extraParking} spaces`;
+        document.getElementById('lblTotalArea').textContent = `${area.toLocaleString()} sqm`;
+        document.getElementById('lblFreeParking').textContent = `+${Math.floor(area / 100)} free quota`;
+
+        const filtered = getFilteredOffices();
+        let selected = filtered.find(o => o.id === state.selectedId) || filtered[0] || OFFICES[0];
+        state.selectedId = selected.id;
+
+        renderSelectedDetail(selected);
+        renderTable(filtered);
+        renderShortlist();
+        renderMapMarkers(filtered);
+        renderCharts(filtered);
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toastMessage').textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100', 'translate-y-0');
+          el.classList.add('opacity-0', 'translate-y-2');
+        }, 2600);
+      }
+
+      function toggleShortlist(id) {
+        const idx = state.shortlist.indexOf(id);
+        if (idx >= 0) {
+          state.shortlist.splice(idx, 1);
+          showToast('Removed from shortlist');
+        } else {
+          if (state.shortlist.length >= 4) {
+            showToast('Shortlist holds up to 4 offices — remove one first');
+            return;
+          }
+          state.shortlist.push(id);
+          showToast('Added to shortlist');
+        }
+        saveShortlist();
+        renderAll();
+      }
+
+      function setMapTab(tab) {
+        state.mapTab = tab;
+        const btnL = document.getElementById('tabLeafletMap');
+        const btnG = document.getElementById('tabGoogleMaps');
+        const panL = document.getElementById('panelLeafletMap');
+        const panG = document.getElementById('panelGoogleMaps');
+
+        if (tab === 'leaflet') {
+          btnL.className = 'px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition';
+          btnG.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+          panL.classList.remove('hidden');
+          panG.classList.add('hidden');
+          setTimeout(() => { if (map) map.invalidateSize(); }, 100);
+        } else {
+          btnG.className = 'px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition';
+          btnL.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+          panG.classList.remove('hidden');
+          panL.classList.add('hidden');
+        }
+      }
+
+      function exportCSV() {
+        const filtered = getFilteredOffices();
+        const years = Math.round(state.leaseMonths / 12);
+        const headers = [
+          'Building', 'CBD Zone', 'Address', 'BTS/MRT Access', 'Area (sqm)',
+          'Asking Rent (THB/sqm)', 'Monthly Base Rent (THB)', 'Monthly Extra Parking (THB)',
+          'Est Monthly Electricity (THB)', 'Total Monthly Cost (THB)',
+          'One-Time Fit-Out CapEx (THB)', '3-Mo Security Deposit (THB)',
+          'Upfront Cash Required (THB)', `${years}-Year TCO (THB)`, 'Google Maps URL'
+        ];
+
+        const rows = filtered.map(o => {
+          const c = calcCosts(o);
+          return [
+            o.name, o.zone, o.address, o.transitSummary, c.areaSqm,
+            o.rentPerSqm, Math.round(c.monthlyRent), Math.round(c.monthlyParking),
+            Math.round(c.estMonthlyElec), Math.round(c.monthlyTotal),
+            Math.round(c.fitOutCapex), Math.round(c.securityDeposit),
+            Math.round(c.upfrontCash), Math.round(c.termTotalCost),
+            `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}`
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+        });
+
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `malee-bangkok-cbd-office-estimates-${state.headcount}staff.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported CSV cost estimates');
+      }
+
+      function copySummary() {
+        const area = state.headcount * state.sqmPerHead;
+        const years = Math.round(state.leaseMonths / 12);
+        const saved = state.shortlist.map(id => OFFICES.find(o => o.id === id)).filter(Boolean);
+        const targetList = saved.length > 0 ? saved : getFilteredOffices().slice(0, 3);
+
+        const lines = [
+          `Malee Commercial Team — Bangkok CBD Office Cost Summary`,
+          `Assumptions: ${state.headcount} staff | ${area} sqm (${state.sqmPerHead} sqm/staff) | ${years}-yr lease | Fit-out: ${fmtMoney(state.fitOutPerSqm)}/sqm | +${state.extraParking} extra parking`,
+          ``
+        ];
+
+        targetList.forEach((o, i) => {
+          const c = calcCosts(o);
+          lines.push(`${i + 1}. ${o.name} (${o.zone}) — ${o.transitSummary}`);
+          lines.push(`   Rent: ${fmtMoney(o.rentPerSqm)}/sqm | Monthly Total: ${fmtMoney(c.monthlyTotal)} | Upfront: ${fmtMoney(c.upfrontCash, true)} | ${years}-Yr TCO: ${fmtMoney(c.termTotalCost, true)}`);
+          lines.push(`   Map: https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}`);
+        });
+
+        const text = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('Executive summary copied to clipboard');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Executive summary copied to clipboard');
+        } catch (e) {
+          showToast('Copy unavailable in this browser');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Wire Event Listeners
+      function bindEvents() {
+        document.getElementById('inputHeadcount').addEventListener('input', e => {
+          state.headcount = Number(e.target.value);
+          renderAll();
+        });
+        document.getElementById('inputSqmPerHead').addEventListener('input', e => {
+          state.sqmPerHead = Number(e.target.value);
+          renderAll();
+        });
+        document.getElementById('selectFitOut').addEventListener('change', e => {
+          state.fitOutPerSqm = Number(e.target.value);
+          renderAll();
+        });
+        document.getElementById('selectLeaseTerm').addEventListener('change', e => {
+          state.leaseMonths = Number(e.target.value);
+          renderAll();
+        });
+        document.getElementById('inputExtraParking').addEventListener('input', e => {
+          state.extraParking = Number(e.target.value);
+          renderAll();
+        });
+
+        document.getElementById('btnCurrencyTHB').addEventListener('click', () => {
+          state.currency = 'THB';
+          document.getElementById('btnCurrencyTHB').className = 'px-2.5 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition';
+          document.getElementById('btnCurrencyUSD').className = 'px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+          renderAll();
+        });
+        document.getElementById('btnCurrencyUSD').addEventListener('click', () => {
+          state.currency = 'USD';
+          document.getElementById('btnCurrencyUSD').className = 'px-2.5 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition';
+          document.getElementById('btnCurrencyTHB').className = 'px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+          renderAll();
+        });
+
+        document.getElementById('btnResetParams').addEventListener('click', () => {
+          state.headcount = 40;
+          state.sqmPerHead = 10;
+          state.fitOutPerSqm = 33500;
+          state.leaseMonths = 36;
+          state.extraParking = 4;
+          document.getElementById('inputHeadcount').value = 40;
+          document.getElementById('inputSqmPerHead').value = 10;
+          document.getElementById('selectFitOut').value = '33500';
+          document.getElementById('selectLeaseTerm').value = '36';
+          document.getElementById('inputExtraParking').value = 4;
+          renderAll();
+          showToast('Reset to default assumptions');
+        });
+
+        document.getElementById('filterZone').addEventListener('change', e => {
+          state.filterZone = e.target.value;
+          renderAll();
+          const filtered = getFilteredOffices();
+          if (map && filtered.length > 0 && state.mapTab === 'leaflet') {
+            const bounds = L.latLngBounds(filtered.map(o => [o.lat, o.lng]));
+            map.fitBounds(bounds, { padding: [45, 45], maxZoom: 15 });
+          }
+        });
+        document.getElementById('filterTransit').addEventListener('change', e => {
+          state.filterTransit = e.target.value;
+          renderAll();
+        });
+        document.getElementById('sortBy').addEventListener('change', e => {
+          state.sortBy = e.target.value;
+          renderAll();
+        });
+
+        document.getElementById('tabLeafletMap').addEventListener('click', () => setMapTab('leaflet'));
+        document.getElementById('tabGoogleMaps').addEventListener('click', () => setMapTab('gmaps'));
+
+        document.getElementById('btnToggleShortlistDetail').addEventListener('click', () => {
+          toggleShortlist(state.selectedId);
+        });
+
+        document.getElementById('btnClearShortlist').addEventListener('click', () => {
+          state.shortlist = [];
+          saveShortlist();
+          renderAll();
+          showToast('Shortlist cleared');
+        });
+
+        document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+        document.getElementById('btnCopySummary').addEventListener('click', copySummary);
+
+        // Table delegation
+        document.getElementById('officeTableBody').addEventListener('click', e => {
+          const ext = e.target.closest('[data-action="external"]');
+          if (ext) return;
+
+          const slBtn = e.target.closest('[data-action="shortlist"]');
+          if (slBtn) {
+            e.stopPropagation();
+            toggleShortlist(slBtn.getAttribute('data-id'));
+            return;
+          }
+
+          const row = e.target.closest('tr[data-office-id]');
+          if (row) {
+            const id = row.getAttribute('data-office-id');
+            state.selectedId = id;
+            renderAll();
+            const office = OFFICES.find(o => o.id === id);
+            if (office && map && state.mapTab === 'leaflet') {
+              map.panTo([office.lat, office.lng], { animate: true });
+            }
+          }
+        });
+
+        // Shortlist grid delegation
+        document.getElementById('shortlistGrid').addEventListener('click', e => {
+          const sel = e.target.closest('[data-action="select-card"]');
+          if (sel) {
+            const id = sel.getAttribute('data-id');
+            state.selectedId = id;
+            renderAll();
+            const office = OFFICES.find(o => o.id === id);
+            if (office && map && state.mapTab === 'leaflet') {
+              map.setView([office.lat, office.lng], 15, { animate: true });
+            }
+            window.scrollTo({ top: 180, behavior: 'smooth' });
+            return;
+          }
+          const rem = e.target.closest('[data-action="remove-shortlist"]');
+          if (rem) {
+            toggleShortlist(rem.getAttribute('data-id'));
+          }
+        });
+      }
+
+      function renderSourcesGrid() {
+        const grid = document.getElementById('sourcesGrid');
+        if (!grid) return;
+        grid.innerHTML = OFFICES.map(o => `
+          <a href="${o.sourceUrl}" target="_blank" rel="noopener noreferrer"
+            class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/60 hover:border-emerald-300 hover:bg-emerald-50/40 transition">
+            <div class="truncate">
+              <span class="font-bold text-slate-900">${o.name}</span>
+              <span class="text-slate-500"> &bull; ${o.sourceName}</span>
+            </div>
+            <span class="text-emerald-700 font-semibold shrink-0">View &rarr;</span>
+          </a>
+        `).join('');
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        initMap();
+        bindEvents();
+        renderSourcesGrid();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
